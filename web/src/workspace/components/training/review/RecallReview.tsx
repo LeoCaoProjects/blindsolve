@@ -20,19 +20,6 @@ export function correctTargets(t: TrainingSession) {
   );
 }
 
-interface WordItem {
-  key: string;
-  a: string;
-  b: string;
-  piece: "corners" | "edges";
-  word?: string;
-  missed: boolean;
-}
-
-/**
- * Memo Recall: summary, aligned comparison, then only the words worth a look.
- * Missing words can be typed in place; nothing is written until Save.
- */
 export function RecallReview({ t }: { t: TrainingSession }) {
   const { setDefaultWord } = useAppData();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -41,21 +28,14 @@ export function RecallReview({ t }: { t: TrainingSession }) {
     (attempt) => attempt.id === t.reviewAttemptId,
   );
 
-  const items: WordItem[] = t.results.flatMap((g) =>
-    fullPairs(g.actual).map(([a, b], i) => {
-      const typed = g.typed.slice(i * 2, i * 2 + 2);
-      return {
-        key: `${g.piece}-${i}`,
-        a,
-        b,
-        piece: g.piece,
-        word: t.wordFor(a, b, g.piece),
-        missed: typed[0] !== a || typed[1] !== b,
-      };
-    }),
+  const items = t.results.flatMap((group) =>
+    fullPairs(group.actual).map(([a, b], index) => ({
+      key: `${group.piece}-${index}`,
+      a,
+      b,
+      word: t.wordFor(a, b, group.piece),
+    })),
   );
-  const notable = items.filter((w) => !w.word || w.missed);
-  const shown = notable;
   const hasWordEdits = items.some(
     (item) =>
       drafts[item.key] !== undefined &&
@@ -134,11 +114,11 @@ export function RecallReview({ t }: { t: TrainingSession }) {
         ))}
       </div>
 
-      <section className="mt-9 border-t border-line pt-6">
-        {shown.length > 0 && <p className="text-[12px] text-ink-3">Word edits save to Default; optional overrides stay unchanged.</p>}
-        {shown.length > 0 && (
+      {items.length > 0 && (
+        <section className="mt-9 border-t border-line pt-6">
+          <p className="text-[12px] text-ink-3">Word edits save to Default; optional overrides stay unchanged.</p>
           <ul className="mt-3 grid grid-cols-1 items-start gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
-            {shown.map((w) => (
+            {items.map((w) => (
               <li
                 key={w.key}
                 className="grid min-h-[44px] grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line py-1.5"
@@ -169,8 +149,8 @@ export function RecallReview({ t }: { t: TrainingSession }) {
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
     </ReviewPanel>
   );
 }

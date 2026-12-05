@@ -68,7 +68,8 @@ async function completedMemo(page: Page, savedWord = false) {
   const inputs = page.getByRole("textbox", { name: /Recall (corners|edges)/ });
   for (let i = 0; i < sequences.length; i++) {
     const answer = [...sequences[i]];
-    if (i === 0) answer[0] = answer[0] === "A" ? "B" : "A";
+    // Recall the saved first pair correctly and miss the following pair.
+    if (i === 0) answer[2] = answer[2] === "A" ? "B" : "A";
     await inputs.nth(i).fill(answer.join(""));
     await inputs.nth(i).press("Enter");
   }
@@ -78,6 +79,16 @@ async function completedMemo(page: Page, savedWord = false) {
   });
   await expect(popup).toBeVisible();
   await expect(popup).toHaveCSS("transform", "none");
+  const expectedFields = sequences.flatMap((tokens) =>
+    tokens.flatMap((token, i) =>
+      i % 2 === 1 ? [`Word for ${tokens[i - 1]}${token}`] : [],
+    ),
+  );
+  const fields = popup.getByRole("textbox", { name: /^Word for / });
+  const labels = await fields.evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute("aria-label")),
+  );
+  expect(labels).toEqual(expectedFields);
   return popup;
 }
 
@@ -197,7 +208,7 @@ test("Memo Delete stays visible while editing and discards draft", async ({
   expect(after.pairs).toEqual({});
 });
 
-test("Saved words keep the suggestion icon and matching field width", async ({
+test("Correctly recalled saved words stay editable alongside missed pairs", async ({
   page,
 }) => {
   const popup = await completedMemo(page, true);
